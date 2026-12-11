@@ -194,11 +194,29 @@ export default function HostedVerifyPage() {
 
   useEffect(() => () => stopPolling(), []);
 
+  // The signed token travels back to the platform in the redirect, but only to a destination the platform
+  // registered as an app link: the nech scheme or an https address on the NEXT_PUBLIC_VIT_REDIRECT_HOSTS list.
+  function allowsToken(dest: URL): boolean {
+    if (dest.protocol === 'nech:') return true;
+    const hosts = (process.env.NEXT_PUBLIC_VIT_REDIRECT_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean);
+    return dest.protocol === 'https:' && hosts.includes(dest.hostname);
+  }
+
   function scheduleRedirect(url?: string | null) {
-    const dest = url ?? branding?.redirect_url;
-    if (dest) {
-      setTimeout(() => { window.location.href = dest; }, 3000);
-    }
+    const base = url ?? branding?.redirect_url;
+    if (!base) return;
+    setTimeout(async () => {
+      let dest = base;
+      try {
+        const u = new URL(base);
+        if (allowsToken(u)) {
+          const s = await hostedFetch(`/status/${token}`) as { vit?: string };
+          if (s.vit) u.searchParams.set('vit', s.vit);
+          dest = u.toString();
+        }
+      } catch { /* an unreadable address or a failed status check still sends the person on, without a token */ }
+      window.location.href = dest;
+    }, 3000);
   }
 
   function handleSelfieChange(e: React.ChangeEvent<HTMLInputElement>) {
