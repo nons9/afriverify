@@ -13,6 +13,8 @@ import { writeAuditEvent } from '../middleware/audit';
 import { query, queryOne } from '../db';
 import { deleteFromS3 } from '../utils/s3';
 import logger from '../utils/logger';
+import multer from 'multer';
+import { matchPhotosToScan } from '../services/photo-match.service';
 import { recordFraudSignal } from '../services/orbitshield/fraud-graph.service';
 
 const router = Router();
@@ -363,6 +365,37 @@ router.post('/fraud-signal', async (req: Request, res: Response): Promise<void> 
   } catch (err) {
     logger.error('Fraud signal error', { error: (err as Error).message });
     res.status(500).json({ error: 'internal_error', message: 'Failed to record fraud signal' });
+  }
+});
+
+/**
+ * POST /v1/internal/photo-match   (multipart: identity_id, scan_id, photos x 1..6, filename "{id}.webp")
+ *
+ * Used by Nech to check that a member's profile photos are of the person who just did a live scan.
+ * Returns one verdict per photo and nothing else: never a score, a frame or an embedding.
+ */
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: { files: 6, fileSize: 8 * 1024 * 1024 } });
+router.post('/photo-match', photoUpload.array('photos', 6), async (req: Request, res: Response): Promise<void> => {
+  const identityId = typeof req.body?.identity_id === 'string' ? req.body.identity_id : '';
+  const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+  if (!identityId || files.length === 0) {
+    res.status(422).json({ error: 'invalid_request', message: 'identity_id and photos are required' });
+    return;
+  }
+  try {
+    const out = await matchPhotosToScan(
+      identityId,
+      req.apiKey!.platform_name ?? 'partner',
+      files.map((f) => ({ id: f.originalname.replace(/\.webp$/i, ''), data: f.buffer })),
+    );
+    if (!out.ok) {
+      res.status(out.status).json({ error: out.error, message: out.message });
+      return;
+    }
+    res.json({ results: out.results });
+  } catch (err) {
+    logger.error('photo match failed', { error: (err as Error).message });
+    res.status(500).json({ error: 'internal_error', message: 'Photo match failed' });
   }
 });
 
