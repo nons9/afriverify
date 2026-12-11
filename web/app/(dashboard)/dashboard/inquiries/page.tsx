@@ -57,6 +57,7 @@ export default function InquiriesPage() {
     api_key_id: '',
     label: '',
     description: '',
+    redirect_url: '',
     require_liveness: false,
     max_uses: '',
     expires_at: '',
@@ -85,6 +86,7 @@ export default function InquiriesPage() {
         label: form.label,
       };
       if (form.description) body.description = form.description;
+      if (form.redirect_url.trim()) body.redirect_url = form.redirect_url.trim();
       if (form.require_liveness) body.require_liveness = true;
       if (form.max_uses) body.max_uses = parseInt(form.max_uses);
       if (form.expires_at) body.expires_at = new Date(form.expires_at).toISOString();
@@ -92,7 +94,7 @@ export default function InquiriesPage() {
       await api.post('/v1/inquiries', body);
       setSuccess('Inquiry link created.');
       setShowForm(false);
-      setForm({ api_key_id: '', label: '', description: '', require_liveness: false, max_uses: '', expires_at: '' });
+      setForm({ api_key_id: '', label: '', description: '', redirect_url: '', require_liveness: false, max_uses: '', expires_at: '' });
       const res = await api.get<{ inquiries: Inquiry[] }>('/v1/inquiries');
       setInquiries(res.inquiries);
     } catch (err: unknown) {
@@ -187,6 +189,17 @@ export default function InquiriesPage() {
                 rows={2}
                 placeholder="We need to verify your identity before processing your application."
                 className="w-full bg-white/5 border border-white/10 text-white placeholder-slate-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 resize-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1.5">Return address (optional, where people go after the check)</label>
+              <input
+                type="text"
+                inputMode="url"
+                value={form.redirect_url}
+                onChange={(e) => setForm((f) => ({ ...f, redirect_url: e.target.value }))}
+                placeholder="https://example.com/done or myapp://verify/done"
+                className="w-full bg-white/5 border border-white/10 text-white placeholder-slate-600 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
