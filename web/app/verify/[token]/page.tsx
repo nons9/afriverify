@@ -202,10 +202,14 @@ export default function HostedVerifyPage() {
     return dest.protocol === 'https:' && hosts.includes(dest.hostname);
   }
 
+  // Chrome on Android often blocks an automatic hop into an app (nech://) when nobody has tapped for a few seconds,
+  // so the signed return address is also kept as a button. A tap always works.
+  const [returnUrl, setReturnUrl] = useState<string | null>(null);
+
   function scheduleRedirect(url?: string | null) {
     const base = url ?? branding?.redirect_url;
     if (!base) return;
-    setTimeout(async () => {
+    (async () => {
       let dest = base;
       try {
         const u = new URL(base);
@@ -215,8 +219,9 @@ export default function HostedVerifyPage() {
           dest = u.toString();
         }
       } catch { /* an unreadable address or a failed status check still sends the person on, without a token */ }
-      window.location.href = dest;
-    }, 3000);
+      setReturnUrl(dest);
+      setTimeout(() => { window.location.href = dest; }, 1500);
+    })();
   }
 
   function handleSelfieChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -353,6 +358,15 @@ export default function HostedVerifyPage() {
                 Your identity has been verified.
                 {branding?.redirect_url && ' You will be redirected shortly.'}
               </p>
+              {returnUrl && (
+                <a
+                  href={returnUrl}
+                  className="w-full rounded-lg px-4 py-3 text-sm font-semibold text-center"
+                  style={{ backgroundColor: btnColor, color: readableOn(btnColor) }}
+                >
+                  Return to {branding?.company_name ?? 'the app'}
+                </a>
+              )}
             </div>
           )}
 
