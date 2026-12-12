@@ -367,9 +367,9 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="border-t border-white/10 py-8 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-sm text-slate-500">
           <AfriVerifyLogo size={22} textSize="text-sm" />
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <Link href="/pricing" className="hover:text-white transition-colors">Pricing</Link>
             <Link href="/security" className="hover:text-white transition-colors">Security</Link>
             <Link href="/status" className="hover:text-white transition-colors">Status</Link>
