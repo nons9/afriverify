@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sessionAuth } from '../middleware/sessionAuth';
 import { query, queryOne } from '../db';
 import { applyReviewDecision } from '../services/liveness.service';
+import { downloadFromS3 } from '../utils/s3';
 
 const router = Router();
 
@@ -135,6 +136,87 @@ router.get('/cases', sessionAuth, async (req: Request, res: Response): Promise<v
   res.json({ cases });
 });
 
+
+interface CaseRow {
+  id: string; case_ref: string; reason: string; status: string; priority: string;
+  assignee: string | null; resolution_note: string | null; resolved_by: string | null;
+  resolved_at: string | null; created_at: string; session_id: string | null;
+  metadata: Record<string, unknown>;
+}
+
+async function ownCase(id: string, email: string): Promise<CaseRow | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return queryOne<CaseRow>(
+    `SELECT id, case_ref, reason, status::text, priority::text, assignee, resolution_note, resolved_by,
+            resolved_at, created_at, session_id::text, metadata
+     FROM review_cases WHERE id = $1 AND developer_email = $2`,
+    [id, email]
+  );
+}
+
+async function caseEvidenceKeys(c: CaseRow): Promise<{ bestFrame: string | null; idPhoto: string | null; frames: number; purged: boolean; verdict: string | null; score: number | null; reasons: unknown }> {
+  const liveId = typeof c.metadata?.liveness_session_id === 'string' ? c.metadata.liveness_session_id : null;
+  const live = liveId
+    ? await queryOne<{ best_frame_s3_key: string | null; frame_s3_keys: string[]; evidence_purged_at: string | null; verdict: string | null; liveness_score: string | null; reasons: unknown }>(
+        `SELECT best_frame_s3_key, frame_s3_keys, evidence_purged_at, verdict, liveness_score::text, reasons FROM liveness_sessions WHERE id = $1`,
+        [liveId]
+      )
+    : null;
+  const vs = c.session_id
+    ? await queryOne<{ id_photo_s3_key: string | null }>('SELECT id_photo_s3_key FROM verification_sessions WHERE id = $1', [c.session_id])
+    : null;
+  return {
+    bestFrame: live?.best_frame_s3_key ?? null,
+    idPhoto: vs?.id_photo_s3_key ?? null,
+    frames: Array.isArray(live?.frame_s3_keys) ? live!.frame_s3_keys.length : 0,
+    purged: !!live?.evidence_purged_at,
+    verdict: live?.verdict ?? null,
+    score: live?.liveness_score != null ? Number(live.liveness_score) : null,
+    reasons: live?.reasons ?? null,
+  };
+}
+
+// GET /v1/developer/compliance/cases/:id - the evidence summary and history for one case
+router.get('/cases/:id', sessionAuth, async (req: Request, res: Response): Promise<void> => {
+  const c = await ownCase(String(req.params.id), req.developer!.email);
+  if (!c) { res.status(404).json({ error: 'not_found', message: 'Case not found' }); return; }
+  const ev = await caseEvidenceKeys(c);
+  const events = await query<{ actor: string; action: string; note: string | null; created_at: string }>(
+    'SELECT actor, action, note, created_at FROM case_events WHERE case_id = $1 ORDER BY id', [c.id]
+  );
+  res.json({
+    id: c.id, case_ref: c.case_ref, reason: c.reason, status: c.status, priority: c.priority,
+    created_at: c.created_at, resolved_by: c.resolved_by, resolved_at: c.resolved_at, resolution_note: c.resolution_note,
+    scan: {
+      verdict: ev.verdict ?? c.metadata?.liveness_verdict ?? null,
+      liveness_score: ev.score ?? c.metadata?.liveness_score ?? null,
+      flags: c.metadata?.passive_flags ?? [],
+      face_match: c.metadata?.face_match ?? null,
+      reasons: ev.reasons,
+    },
+    evidence: { face_capture: !!ev.bestFrame && !ev.purged, id_photo: !!ev.idPhoto, extra_frames: ev.frames, purged: ev.purged },
+    events,
+  });
+});
+
+// GET /v1/developer/compliance/cases/:id/evidence/:kind - one image, decrypted for the reviewer, never cached
+router.get('/cases/:id/evidence/:kind', sessionAuth, async (req: Request, res: Response): Promise<void> => {
+  const kind = req.params.kind;
+  if (kind !== 'face' && kind !== 'id') { res.status(404).json({ error: 'not_found', message: 'Unknown evidence' }); return; }
+  const c = await ownCase(String(req.params.id), req.developer!.email);
+  if (!c) { res.status(404).json({ error: 'not_found', message: 'Case not found' }); return; }
+  const ev = await caseEvidenceKeys(c);
+  const key = kind === 'face' ? (ev.purged ? null : ev.bestFrame) : ev.idPhoto;
+  if (!key) { res.status(404).json({ error: 'not_found', message: 'That evidence is not available. It may have passed its retention period.' }); return; }
+  let img: Buffer;
+  try { img = await downloadFromS3(key); } catch { res.status(404).json({ error: 'not_found', message: 'That evidence could not be loaded.' }); return; }
+  await query(`INSERT INTO case_events (case_id, actor, action) VALUES ($1,$2,$3)`, [c.id, req.developer!.email, kind === 'face' ? 'viewed_face_capture' : 'viewed_id_photo']).catch(() => undefined);
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(img);
+});
+
 // POST /v1/developer/compliance/cases - open a review case (session auth)
 router.post('/cases', sessionAuth, async (req: Request, res: Response): Promise<void> => {
   const bodySchema = z.object({
@@ -183,6 +265,11 @@ router.patch('/cases/:id', sessionAuth, async (req: Request, res: Response): Pro
   }
 
   const updates = parsed.data;
+  const deciding = updates.status === 'approved' || updates.status === 'rejected';
+  if (deciding && (updates.resolution_note ?? '').trim().length < 3) {
+    res.status(400).json({ error: 'note_required', message: 'Add a short note saying why you approved or rejected this case.' });
+    return;
+  }
   const setParts: string[] = ['updated_at = NOW()'];
   const vals: unknown[] = [];
   let idx = 1;
@@ -207,6 +294,11 @@ router.patch('/cases/:id', sessionAuth, async (req: Request, res: Response): Pro
   if (result.length === 0) {
     res.status(404).json({ error: 'not_found', message: 'Case not found' });
     return;
+  }
+
+  if (deciding) {
+    await query(`INSERT INTO case_events (case_id, actor, action, note) VALUES ($1,$2,$3,$4)`,
+      [result[0].id, req.developer!.email, updates.status, updates.resolution_note!.trim()]).catch(() => undefined);
   }
 
   // A decision on a held face scan releases the person's session.

@@ -6,6 +6,7 @@ import {
   FolderOpen, Plus, Clock, ChevronDown
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { CaseReview } from './CaseReview';
 
 interface ExportSummary {
   total_events: number;
@@ -54,6 +55,7 @@ export default function CompliancePage() {
   const [endDate, setEndDate] = useState('');
   const [format, setFormat] = useState<'json' | 'csv'>('json');
 
+  const [openCase, setOpenCase] = useState<string | null>(null);
   const [cases, setCases] = useState<ReviewCase[] | null>(null);
   const [casesLoading, setCasesLoading] = useState(false);
   const [showCaseForm, setShowCaseForm] = useState(false);
@@ -118,20 +120,6 @@ export default function CompliancePage() {
       setCaseError((err as Error).message);
     } finally {
       setCasesLoading(false);
-    }
-  }
-
-  async function decideCase(id: string, status: 'approved' | 'rejected') {
-    setCaseError('');
-    setDeciding(id);
-    try {
-      await api.patch(`/v1/developer/compliance/cases/${id}`, { status });
-      setCaseSuccess(status === 'approved' ? 'Case approved. The person can continue.' : 'Case rejected.');
-      await loadCases();
-    } catch (err: unknown) {
-      setCaseError((err as Error).message);
-    } finally {
-      setDeciding(null);
     }
   }
 
@@ -368,25 +356,20 @@ export default function CompliancePage() {
                     <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{fmtDate(c.created_at)}</span>
                     {c.assignee && <span>Assignee: {c.assignee}</span>}
                   </div>
-                  {(c.status === 'open' || c.status === 'under_review' || c.status === 'escalated') && (
-                    <div className="flex gap-2 mt-3">
-                      <button
-                        type="button"
-                        disabled={deciding === c.id}
-                        onClick={() => decideCase(c.id, 'approved')}
-                        className="text-sm font-medium px-4 py-2 rounded-lg bg-emerald-600 text-white disabled:opacity-50"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deciding === c.id}
-                        onClick={() => decideCase(c.id, 'rejected')}
-                        className="text-sm font-medium px-4 py-2 rounded-lg border border-white/20 text-slate-200 disabled:opacity-50"
-                      >
-                        Reject
-                      </button>
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenCase(openCase === c.id ? null : c.id)}
+                    className="mt-3 text-sm font-medium px-4 py-2 rounded-lg border border-white/20 text-slate-200"
+                    aria-expanded={openCase === c.id}
+                  >
+                    {openCase === c.id ? 'Hide' : (c.status === 'open' || c.status === 'under_review' || c.status === 'escalated') ? 'Review' : 'View'}
+                  </button>
+                  {openCase === c.id && (
+                    <CaseReview
+                      id={c.id}
+                      open={c.status === 'open' || c.status === 'under_review' || c.status === 'escalated'}
+                      onDecided={(msg) => { setCaseSuccess(msg); setOpenCase(null); void loadCases(); }}
+                    />
                   )}
                 </div>
               </div>
