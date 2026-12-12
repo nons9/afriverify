@@ -125,6 +125,9 @@ export interface VITPayload {
   nationality: string;
   id_type: IdType;
   verification_method: string;
+  verification_level?: 'basic' | 'standard' | 'enhanced';
+  country_code?: string;
+  id_types_verified?: string[];
   trust_score: number;
   trust_level: TrustLevel;
   issued_at: string;

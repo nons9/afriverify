@@ -13,7 +13,7 @@ export type NameSharing = 'holder' | 'platform' | 'none';
  */
 export async function issueVIT(
   identityId: string,
-  opts: { nameSharing: NameSharing }
+  opts: { nameSharing: NameSharing; audience?: string }
 ): Promise<{ token: string; payload: VITPayload }> {
   const identity = await queryOne<VerifiedIdentity>(
     'SELECT * FROM verified_identities WHERE id = $1',
@@ -44,7 +44,8 @@ export async function issueVIT(
       identity.aml_status === 'clear' || identity.aml_status === 'not_screened',
     is_pep: identity.is_pep,
     platforms_verified_on: platforms.map((p) => p.platform_name),
-    flags
+    flags,
+    audience: opts.audience
   });
 
   // Store so the token can later be revoked and usage tracked.

@@ -16,6 +16,8 @@ export interface VITParams {
   is_pep: boolean;
   platforms_verified_on: string[];
   flags: string[];
+  /** The platform this token is for. Goes in `aud`, so a token handed to one platform cannot log into another. */
+  audience?: string;
 }
 
 export function generateVIT(params: VITParams): { token: string; payload: VITPayload } {
@@ -32,6 +34,10 @@ export function generateVIT(params: VITParams): { token: string; payload: VITPay
     nationality: params.nationality,
     id_type: params.id_type,
     verification_method: params.verification_level >= 2 ? 'biometric' : 'phone',
+    // Claims platforms such as Nech rely on: a coarse level, the country, and which checks were done.
+    verification_level: params.verification_level >= 3 ? 'enhanced' : params.verification_level >= 2 ? 'standard' : 'basic',
+    country_code: (params.nationality ?? '').toUpperCase().slice(0, 2).padEnd(2, 'X'),
+    id_types_verified: params.verification_level >= 2 ? ['id_upload', 'face_scan'] : ['phone'],
     trust_score: params.trust_score,
     trust_level: params.trust_level,
     issued_at: now.toISOString(),
@@ -52,6 +58,8 @@ export function generateVIT(params: VITParams): { token: string; payload: VITPay
     // one to ever need to change again.
     issuer: 'afriverify.sankofaapp.com',
     subject: params.identity_id,
+    jwtid: uuidv4(),
+    ...(params.audience ? { audience: params.audience } : {}),
     keyid: 'afriverify-vit-v1'
   });
 
