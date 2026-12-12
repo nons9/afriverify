@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { sessionAuth } from '../middleware/sessionAuth';
 import { query, queryOne } from '../db';
+import { applyReviewDecision } from '../services/liveness.service';
 
 const router = Router();
 
@@ -197,15 +198,20 @@ router.patch('/cases/:id', sessionAuth, async (req: Request, res: Response): Pro
   }
 
   vals.push(id, req.developer!.email);
-  const result = await query<{ id: string }>(
+  const result = await query<{ id: string; session_id: string | null }>(
     `UPDATE review_cases SET ${setParts.join(', ')}
-     WHERE id = $${idx++} AND developer_email = $${idx} RETURNING id`,
+     WHERE id = $${idx++} AND developer_email = $${idx} RETURNING id, session_id`,
     vals
   );
 
   if (result.length === 0) {
     res.status(404).json({ error: 'not_found', message: 'Case not found' });
     return;
+  }
+
+  // A decision on a held face scan releases the person's session.
+  if ((updates.status === 'approved' || updates.status === 'rejected') && result[0].session_id) {
+    await applyReviewDecision(result[0].session_id, updates.status).catch(() => false);
   }
 
   res.json({ success: true });

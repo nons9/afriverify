@@ -528,6 +528,25 @@ async function finalizeApproved(session: VerificationSession): Promise<void> {
   }
 }
 
+/**
+ * Applies a reviewer's decision to the held session. Approving does what an automatic pass does
+ * (raises the identity to level 2 and completes the session); rejecting fails the session.
+ * Only a session still waiting in 'processing' is touched, so a repeat call changes nothing.
+ */
+export async function applyReviewDecision(sessionId: string, decision: 'approved' | 'rejected'): Promise<boolean> {
+  const row = await queryOne<VerificationSession>(
+    `SELECT * FROM verification_sessions WHERE id = $1 AND step = 'processing'`,
+    [sessionId]
+  );
+  if (!row || !row.identity_id) return false;
+  if (decision === 'approved') {
+    await finalizeApproved(row);
+  } else {
+    await query(`UPDATE verification_sessions SET step = 'failed', completed_at = NOW() WHERE id = $1`, [row.id]);
+  }
+  return true;
+}
+
 async function openReviewCase(
   session: VerificationSession,
   livenessId: string,
