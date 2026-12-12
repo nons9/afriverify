@@ -31,7 +31,7 @@ export default function InquiryPage() {
   const router = useRouter();
   const [info, setInfo] = useState<Info | null>(null);
   const [missing, setMissing] = useState(false);
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,7 +55,7 @@ export default function InquiryPage() {
       const res = await fetch(`${API}/v1/public/inquiries/${encodeURIComponent(slug)}/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: phone.replace(/[\s()-]/g, '') }),
+        body: JSON.stringify({ email: email.trim(), otp_channel: 'email' }),
       });
       const body = await res.json().catch(() => ({})) as { session_token?: string; message?: string };
       if (!res.ok || !body.session_token) throw new Error(body.message ?? 'Could not start verification.');
@@ -107,7 +107,7 @@ export default function InquiryPage() {
                 {info.description && <p className="text-slate-400 text-sm mt-1">{info.description}</p>}
               </div>
               <ul className="text-sm text-slate-400 space-y-1.5">
-                <li>1. Confirm your phone number with a code</li>
+                <li>1. Confirm your email with a code</li>
                 <li>2. Photograph your ID{info.allowed_id_types.length > 0 && ` (${info.allowed_id_types.map((t) => t.replace(/_/g, ' ')).join(', ')})`}</li>
                 <li className="flex items-center gap-1.5">
                   3. {info.liveness_required && <ScanFace className="w-4 h-4" aria-hidden />}
@@ -115,24 +115,24 @@ export default function InquiryPage() {
                 </li>
               </ul>
               <div>
-                <label htmlFor="phone" className="block text-sm text-slate-300 mb-1.5">Phone number</label>
+                <label htmlFor="email" className="block text-sm text-slate-300 mb-1.5">Email address</label>
                 <input
-                  id="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
+                  id="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
                   required
-                  placeholder="+233201234567"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-white/5 border border-white/10 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                 />
-                <p className="text-xs text-slate-500 mt-1.5">Include your country code. We text you a one-time code.</p>
+                <p className="text-xs text-slate-500 mt-1.5">We email you a one-time code.</p>
               </div>
               {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
               <button
                 type="submit"
-                disabled={busy || phone.length < 7}
+                disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())}
                 className="w-full rounded-lg px-4 py-2.5 text-sm font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
                 style={{ backgroundColor: primary, color: btnText }}
               >
