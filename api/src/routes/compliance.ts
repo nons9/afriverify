@@ -182,7 +182,7 @@ router.get('/cases/:id', sessionAuth, async (req: Request, res: Response): Promi
   if (!c) { res.status(404).json({ error: 'not_found', message: 'Case not found' }); return; }
   const ev = await caseEvidenceKeys(c);
   const events = await query<{ actor: string; action: string; note: string | null; created_at: string }>(
-    'SELECT actor, action, note, created_at FROM case_events WHERE case_id = $1 ORDER BY id', [c.id]
+    'SELECT actor, action, body AS note, created_at FROM case_events WHERE case_id = $1 ORDER BY created_at', [c.id]
   );
   res.json({
     id: c.id, case_ref: c.case_ref, reason: c.reason, status: c.status, priority: c.priority,
@@ -297,7 +297,7 @@ router.patch('/cases/:id', sessionAuth, async (req: Request, res: Response): Pro
   }
 
   if (deciding) {
-    await query(`INSERT INTO case_events (case_id, actor, action, note) VALUES ($1,$2,$3,$4)`,
+    await query(`INSERT INTO case_events (case_id, actor, action, body) VALUES ($1,$2,$3,$4)`,
       [result[0].id, req.developer!.email, updates.status, updates.resolution_note!.trim()]).catch(() => undefined);
   }
 
