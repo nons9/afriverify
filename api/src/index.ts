@@ -1,3 +1,4 @@
+import { createPublicKey } from 'crypto';
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
@@ -126,6 +127,17 @@ app.use('/v1/public/inquiries', inquiryPublicRouter);
 app.use('/v1/developer/compliance', complianceRouter);
 app.use('/v1/admin', adminRouter);
 app.use('/v1/vit', vitRouter);
+
+// Public key set, so platforms such as Nech can check a token's signature without calling us.
+app.get('/.well-known/jwks.json', (_req: Request, res: Response) => {
+  try {
+    const pem = (process.env.VIT_PUBLIC_KEY ?? '').replace(/\\n/g, '\n');
+    const jwk = createPublicKey(pem).export({ format: 'jwk' });
+    res.set('Cache-Control', 'public, max-age=600').json({ keys: [{ ...jwk, kid: 'afriverify-vit-v1', alg: 'RS256', use: 'sig' }] });
+  } catch {
+    res.status(503).json({ error: 'jwks_unavailable', message: 'The signing key is not available right now.' });
+  }
+});
 app.use('/v1/developer/flows', flowsRouter);
 app.use('/v1/countries', countriesRouter);
 app.use('/v1/hosted', hostedRouter);

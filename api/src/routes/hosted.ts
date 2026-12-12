@@ -615,7 +615,9 @@ router.get('/status/:session_token', async (req: Request, res: Response): Promis
 
   if (row.step === 'complete' && row.identity_id) {
     try {
-      const { token, payload } = await issueVIT(row.identity_id, { nameSharing: 'platform' });
+      const platform = await queryOne<{ platform_name: string }>('SELECT platform_name FROM api_keys WHERE id = $1', [row.api_key_id]);
+      const audience = platform?.platform_name?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || undefined;
+      const { token, payload } = await issueVIT(row.identity_id, { nameSharing: 'platform', audience });
       out.vit = token;
       out.vit_payload = payload;
       out.identity_id = row.identity_id;
