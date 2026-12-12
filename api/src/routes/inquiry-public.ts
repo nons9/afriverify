@@ -23,7 +23,7 @@ import logger from '../utils/logger';
 const router = Router();
 
 const NETWORK_RISK_BLOCK_THRESHOLD = 70;
-const LIMITS = { ipPerHour: 10, linkPerHour: 300, phonePerHour: 3 };
+const LIMITS = { ipPerHour: 10, linkPerHour: 300, phonePerHour: 10 };
 const SLUG = /^[A-Za-z0-9_-]{8,32}$/;
 
 interface LinkRow {
@@ -118,7 +118,7 @@ router.post('/:slug/start', validateBody(startSchema), async (req: Request, res:
   const tooMany = (msg: string) => res.status(429).json({ error: 'rate_limited', message: msg });
   if (!(await underLimit('ip', ip, LIMITS.ipPerHour, 3600))) { tooMany('Too many attempts from this network. Try again later.'); return; }
   if (!(await underLimit('link', slug, LIMITS.linkPerHour, 3600))) { tooMany('This link is receiving too many requests. Try again later.'); return; }
-  if (!(await underLimit('phone', `${slug}:${phone}`, LIMITS.phonePerHour, 3600))) { tooMany('Too many attempts for this phone number. Try again later.'); return; }
+  if (!(await underLimit('phone', `${slug}:${phone}`, LIMITS.phonePerHour, 3600))) { tooMany('Too many attempts for this phone number or email. Try again later.'); return; }
 
   if (link.require_liveness && !livenessEnabled()) {
     res.status(501).json({ error: 'liveness_unavailable', message: 'Live face scanning is not available right now. Please try again later.' });
