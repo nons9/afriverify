@@ -56,6 +56,7 @@ router.get('/branding/:session_token', async (req: Request, res: Response): Prom
     button_color: string | null;
     otp_channel: string;
     phone: string;
+    email: string | null;
     step: string;
     lang: string;
     redirect_url: string | null;
@@ -69,6 +70,7 @@ router.get('/branding/:session_token', async (req: Request, res: Response): Prom
             wl.button_color,
             vs.otp_channel,
             vs.phone,
+            vs.email,
             vs.step,
             COALESCE(vs.lang, 'en')                      AS lang,
             vs.redirect_url,
@@ -92,7 +94,7 @@ router.get('/branding/:session_token', async (req: Request, res: Response): Prom
     primary_color: row.primary_color,
     button_color: row.button_color ?? row.primary_color,
     otp_channel: row.otp_channel,
-    phone_masked: maskPhone(row.phone),
+    phone_masked: row.otp_channel === 'email' && row.email ? maskEmail(row.email) : maskPhone(row.phone),
     current_step: row.step,
     lang: row.lang,
     redirect_url: row.redirect_url ?? null,
@@ -702,6 +704,11 @@ async function runHostedBiometric(session: VerificationSession, selfieKey: strin
       [session.id]
     );
   }
+}
+
+function maskEmail(email: string): string {
+  const [user, domain = ''] = email.split('@');
+  return `${user.slice(0, 1)}***@${domain}`;
 }
 
 function maskPhone(phone: string): string {

@@ -86,15 +86,27 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
 });
 
 const startSchema = z.object({
-  phone: z.string().min(7).max(20).regex(/^\+?[1-9]\d{6,19}$/, 'Invalid phone number'),
+  phone: z.string().min(7).max(20).regex(/^\+?[1-9]\d{6,19}$/, 'Invalid phone number').optional(),
   email: z.string().email().max(255).optional(),
-  otp_channel: z.enum(['sms', 'email']).optional().default('sms'),
+  otp_channel: z.enum(['sms', 'email']).optional(),
   lang: z.enum(['en', 'fr']).optional().default('en'),
-}).refine((d) => d.otp_channel !== 'email' || !!d.email, { message: 'email is required when otp_channel is "email"', path: ['email'] });
+})
+  .refine((d) => !!d.phone || !!d.email, { message: 'Enter a phone number or an email address', path: ['email'] })
+  .refine((d) => d.otp_channel !== 'email' || !!d.email, { message: 'email is required when otp_channel is "email"', path: ['email'] })
+  .refine((d) => d.otp_channel !== 'sms' || !!d.phone, { message: 'phone is required when otp_channel is "sms"', path: ['phone'] });
+
+/** Email only sign ups have no phone, so the session is keyed by a stable fingerprint of the address (fits the 20 character column). */
+export function emailIdentifier(email: string): string {
+  return 'em_' + createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 16);
+}
 
 // POST /v1/public/inquiries/:slug/start
 router.post('/:slug/start', validateBody(startSchema), async (req: Request, res: Response): Promise<void> => {
-  const { phone, email, otp_channel, lang } = req.body as z.infer<typeof startSchema>;
+  const body = req.body as z.infer<typeof startSchema>;
+  const { email, lang } = body;
+  // Email is the default code channel when no phone is given. A phone number keeps the SMS flow as before.
+  const otp_channel = body.otp_channel ?? (body.phone ? 'sms' : 'email');
+  const phone = body.phone ?? emailIdentifier(email as string);
   const slug = String(req.params.slug);
   const ip = req.ip ?? 'unknown';
 

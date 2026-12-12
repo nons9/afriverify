@@ -445,10 +445,10 @@ function OtpStep({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-white font-semibold text-lg">Verify your number</h2>
+        <h2 className="text-white font-semibold text-lg">{branding?.otp_channel === 'email' ? 'Verify your email' : 'Verify your number'}</h2>
         <p className="text-slate-400 text-sm mt-1">
           {branding?.otp_channel === 'email'
-            ? 'Enter the code sent to your email.'
+            ? `Enter the code sent to ${branding?.phone_masked ?? 'your email'}.`
             : `Enter the code sent to ${branding?.phone_masked ?? 'your phone'}.`}
         </p>
       </div>
