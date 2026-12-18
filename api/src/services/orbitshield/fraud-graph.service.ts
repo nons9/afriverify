@@ -1,5 +1,5 @@
 import { query, queryOne } from '../../db';
-import { sha256 } from '../../utils/crypto';
+import { hashIdentifier, identifierCandidates } from '../../utils/identifier-hash';
 import logger from '../../utils/logger';
 
 export interface FraudSignal {
@@ -18,12 +18,16 @@ export interface NetworkRiskResult {
 
 type NodeType = 'identity' | 'device' | 'ip_subnet';
 
+// Graph nodes hold device ids and IP ranges, which are easy to guess, so they are keyed too (utils/identifier-hash.ts).
+const nodeHashFor = (t: NodeType, v: string) => hashIdentifier('graph_node', `${t}:${v}`);
+const nodeHashCandidates = (t: NodeType, v: string) => identifierCandidates('graph_node', `${t}:${v}`);
+
 async function upsertNode(
   nodeType: NodeType,
   nodeValue: string,
   riskDelta: number
 ): Promise<string> {
-  const nodeHash = sha256(`${nodeType}:${nodeValue}`);
+  const nodeHash = nodeHashFor(nodeType, nodeValue);
   const rows = await query<{ id: string }>(
     `INSERT INTO fraud_graph_nodes
        (node_type, node_hash, risk_score, fraud_reports_count, last_seen)
@@ -97,10 +101,10 @@ export async function evaluateNetworkRisk(
     // risk this early: they catch a known-fraudulent device or subnet
     // reusing itself under a fresh identity, before that identity exists.
     if (identityId) {
-      const identityHash = sha256(`identity:${identityId}`);
+      const identityHashes = nodeHashCandidates('identity', identityId);
       const identityNode = await queryOne<{ risk_score: number; fraud_reports_count: number }>(
-        `SELECT risk_score, fraud_reports_count FROM fraud_graph_nodes WHERE node_hash = $1`,
-        [identityHash]
+        `SELECT risk_score, fraud_reports_count FROM fraud_graph_nodes WHERE node_hash = ANY($1::text[])`,
+        [identityHashes]
       );
       if (identityNode) {
         networkRiskScore = Math.max(networkRiskScore, identityNode.risk_score);
@@ -111,10 +115,10 @@ export async function evaluateNetworkRisk(
 
     // Check device node (70% weight - device is a strong linking signal)
     if (deviceId) {
-      const deviceHash = sha256(`device:${deviceId}`);
+      const deviceHashes = nodeHashCandidates('device', deviceId);
       const deviceNode = await queryOne<{ risk_score: number; fraud_reports_count: number }>(
-        `SELECT risk_score, fraud_reports_count FROM fraud_graph_nodes WHERE node_hash = $1`,
-        [deviceHash]
+        `SELECT risk_score, fraud_reports_count FROM fraud_graph_nodes WHERE node_hash = ANY($1::text[])`,
+        [deviceHashes]
       );
       if (deviceNode && deviceNode.fraud_reports_count > 0) {
         networkRiskScore = Math.max(networkRiskScore, Math.round(deviceNode.risk_score * 0.7));
@@ -128,10 +132,10 @@ export async function evaluateNetworkRisk(
     if (ipAddress) {
       const parts = ipAddress.split('.');
       const subnet = parts.length >= 2 ? `${parts[0]}.${parts[1]}` : ipAddress;
-      const subnetHash = sha256(`ip_subnet:${subnet}`);
+      const subnetHashes = nodeHashCandidates('ip_subnet', subnet);
       const subnetNode = await queryOne<{ risk_score: number; fraud_reports_count: number }>(
-        `SELECT risk_score, fraud_reports_count FROM fraud_graph_nodes WHERE node_hash = $1`,
-        [subnetHash]
+        `SELECT risk_score, fraud_reports_count FROM fraud_graph_nodes WHERE node_hash = ANY($1::text[])`,
+        [subnetHashes]
       );
       if (subnetNode && subnetNode.fraud_reports_count >= 3) {
         networkRiskScore = Math.max(networkRiskScore, Math.round(subnetNode.risk_score * 0.3));

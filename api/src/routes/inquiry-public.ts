@@ -18,6 +18,7 @@ import { chargeStep } from '../services/metering.service';
 import { evaluateNetworkRisk } from '../services/orbitshield/fraud-graph.service';
 import { livenessEnabled } from '../services/liveness.service';
 import { generateSecureToken } from '../utils/crypto';
+import { hashIdentifier } from '../utils/identifier-hash';
 import logger from '../utils/logger';
 
 const router = Router();
@@ -165,7 +166,7 @@ router.post('/:slug/start', validateBody(startSchema), async (req: Request, res:
     createdSessionId = rows[0].id;
     await query(
       `INSERT INTO inquiry_submissions (inquiry_id, session_id, ip_hash) VALUES ($1,$2,$3)`,
-      [link.id, rows[0].id, createHash('sha256').update(ip).digest('hex')]
+      [link.id, rows[0].id, hashIdentifier('ip', ip)]
     );
   } catch (err) {
     // give the claimed use back so a failure never burns the link's quota
