@@ -35,6 +35,7 @@ import inquiryPublicRouter from './routes/inquiry-public';
 import complianceRouter from './routes/compliance';
 import adminRouter from './routes/admin';
 import vitRouter from './routes/vit';
+import riskRouter from './routes/risk';
 import flowsRouter from './routes/flows';
 import countriesRouter from './routes/countries';
 import hostedRouter from './routes/hosted';
@@ -131,6 +132,7 @@ app.use('/v1/public/inquiries', inquiryPublicRouter);
 app.use('/v1/developer/compliance', complianceRouter);
 app.use('/v1/admin', adminRouter);
 app.use('/v1/vit', vitRouter);
+app.use('/v1/risk', riskRouter);
 
 // Public key set, so platforms such as Nech can check a token's signature without calling us.
 app.get('/.well-known/jwks.json', (_req: Request, res: Response) => {

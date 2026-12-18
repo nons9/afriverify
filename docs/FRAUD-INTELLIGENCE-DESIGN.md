@@ -1,6 +1,6 @@
 # AfriShield Decision: fraud intelligence design
 
-Status: draft for review. Written 2026-12-18. Nothing in section 8 beyond step 0 is built yet.
+Status: draft for review. Written 2026-12-18. Steps 0 and 1 are built (keyed hashes; POST /v1/risk/decide). Nothing else in section 8 is built yet.
 
 ## 1. Purpose
 
@@ -197,3 +197,15 @@ Rollout order:
 
 Between steps 2 and 3, some graph and ledger checks can briefly treat a known device as new. This is a short
 window and only softens a signal.
+
+
+## Step 1 notes: POST /v1/risk/decide
+
+Built as designed: hard facts can block, soft or shared signals cap at review, unreadable signals are reported as
+unavailable and lower confidence. Decisions are logged in `risk_decisions` (migration 072) with keyed hashes only.
+The permission is `risk` and is opt-in. To grant it to a key, run:
+
+    UPDATE api_keys SET permissions = permissions || '["risk"]'::jsonb WHERE id = '<key id>' AND NOT permissions ? 'risk';
+
+Known limits for now: continuity is recorded as a side effect (same as /identity/check); the policy is one default
+version, per-country policy comes in a later step; there is no reviewer console or dispute path yet (steps 2 and 3).
