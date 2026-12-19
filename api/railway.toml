@@ -1,5 +1,5 @@
 [deploy]
-preDeployCommand = "npm run migrate:prod && npm run rekey:prod"
+preDeployCommand = "npm run release:prod"
 startCommand = "node dist/index.js"
 healthcheckPath = "/health/ready"
 healthcheckTimeout = 300

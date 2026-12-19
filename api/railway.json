@@ -5,7 +5,7 @@
     "dockerfilePath": "Dockerfile"
   },
   "deploy": {
-    "preDeployCommand": "npm run migrate:prod && npm run rekey:prod",
+    "preDeployCommand": "npm run release:prod",
     "healthcheckPath": "/health/ready",
     "healthcheckTimeout": 180,
     "restartPolicyType": "ON_FAILURE",
