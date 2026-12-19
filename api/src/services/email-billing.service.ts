@@ -319,3 +319,27 @@ export async function sendSubscriptionPastDueEmail(params: {
   if (error) throw new Error(`Failed to send past due email: ${error.message}`);
   logger.info('Subscription past due email sent', { email, plan });
 }
+
+
+export async function sendPasswordResetEmail(params: { email: string; resetUrl: string; minutes: number }): Promise<void> {
+  const { email, resetUrl, minutes } = params;
+  const client = resendClient();
+  const body = `
+<p style="color:#a8a8a8;font-size:14px;line-height:1.6;margin:0 0 16px;">
+  We got a request to reset the password for your AfriVerify account. Use the button below to choose a new one.
+  The link works once and expires in ${minutes} minutes.
+</p>
+<a href="${escapeHtml(resetUrl)}"
+   style="display:inline-block;background:#c9960e;color:#0d0b08;font-weight:bold;font-size:14px;text-decoration:none;padding:12px 22px;border-radius:8px;margin:0 0 20px;">
+  Choose a new password
+</a>
+<p style="color:#8a8a8a;font-size:12px;line-height:1.6;margin:0;">
+  If you did not ask for this, you can ignore this email. Your password stays the same.
+</p>`;
+  await client.emails.send({
+    from: fromAddress(),
+    to: email,
+    subject: 'Reset your AfriVerify password',
+    html: emailWrapper('Reset your password', body),
+  });
+}

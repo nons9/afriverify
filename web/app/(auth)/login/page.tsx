@@ -143,6 +143,11 @@ export default function LoginPage() {
             className="w-full bg-white/5 border border-white/10 text-white placeholder-slate-500 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition-colors"
           />
         </div>
+        <div className="text-right -mt-1">
+          <Link href="/forgot-password" className="text-base text-indigo-400 hover:text-indigo-300 underline">
+            Forgot password?
+          </Link>
+        </div>
         <button
           type="submit"
           disabled={loading}
