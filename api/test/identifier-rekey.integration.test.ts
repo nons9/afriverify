@@ -28,7 +28,7 @@ test('re-keying converts old plain SHA-256 rows, blacklist lookups keep working,
       ('phone', $2, 'old phone', 'global', 't', NOW()),
       ('device_id', 'raw-device-typed-by-admin', 'raw', 'global', 't', NOW())`, [sha256Hex('12345678901'), sha256Hex('+2348030000001')]);
 
-    const run = (...args: string[]) => spawnSync(process.execPath, ['--require', 'ts-node/register/transpile-only', path.join(__dirname, '..', 'scripts', 'rekey-identifier-hashes.ts'), ...args], {
+    const run = (...args: string[]) => spawnSync(process.execPath, ['--require', 'ts-node/register/transpile-only', path.join(__dirname, '..', 'src', 'db', 'rekey-identifier-hashes.ts'), ...args], {
       env: { ...process.env }, encoding: 'utf8',
     });
 
@@ -37,7 +37,7 @@ test('re-keying converts old plain SHA-256 rows, blacklist lookups keep working,
     assert.equal(dry.status, 0, dry.stderr);
     assert.ok((await db.query('SELECT 1 FROM blacklist WHERE value = $1', [sha256Hex('12345678901')])).rowCount === 1);
 
-    const first = run();
+    const first = run('--run');
     assert.equal(first.status, 0, first.stderr);
     assert.equal((await db.query('SELECT 1 FROM blacklist WHERE value = $1', [sha256Hex('12345678901')])).rowCount, 0, 'plain SHA-256 is gone');
     assert.equal((await db.query('SELECT 1 FROM blacklist WHERE value = $1', [hashIdentifier('id_number', '12345678901')])).rowCount, 1, 'keyed hash is there');
@@ -55,7 +55,7 @@ test('re-keying converts old plain SHA-256 rows, blacklist lookups keep working,
     assert.equal((await db.query('SELECT 1 FROM blacklist WHERE value = $1', [blacklistValue('phone', '+2348030000002')])).rowCount, 1);
 
     // A second run skips finished columns, so nothing is wrapped twice.
-    const again = run();
+    const again = run('--run');
     assert.equal(again.status, 0, again.stderr);
     assert.match(again.stdout, /already converted/);
     assert.equal((await checkBlacklist({ id_number: '12345678901' })).blacklisted, true);

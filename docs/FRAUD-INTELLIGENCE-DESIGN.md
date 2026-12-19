@@ -178,7 +178,7 @@ Done in this change. What changed:
 - Found and fixed on the way: the admin console stored phone and device blacklist entries as typed, in the
   clear, so they never matched the hashed lookups. All types now share one function (`blacklistValue`).
 - Production refuses to start without `IDENTIFIER_HASH_KEYS`.
-- `scripts/rekey-identifier-hashes.ts` converts existing rows without needing the original values (it wraps the
+- `src/db/rekey-identifier-hashes.ts` converts existing rows without needing the original values (it wraps the
   stored SHA-256). Each column converts in one transaction and is recorded, so it runs once.
 
 Not converted, on purpose: `verification_events.ip_hash` and `email_events.recipient_hash` (append only, the
@@ -191,7 +191,7 @@ Rollout order:
 1. Generate a key and store it as `IDENTIFIER_HASH_KEYS` in the host secrets. Back it up outside the host.
    If it is lost, stored hashes can no longer be matched.
 2. Deploy. Lookups accept both new and old hashes while `IDENTIFIER_HASH_ACCEPT_LEGACY=true`.
-3. Run `npx ts-node scripts/rekey-identifier-hashes.ts --dry-run`, then without the flag.
+3. Set `IDENTIFIER_REKEY=dry-run` on the service and deploy: the deploy step runs the re-key and prints what it would change. Then set `IDENTIFIER_REKEY=run`, deploy, and remove the variable. By hand: `node dist/db/rekey-identifier-hashes.js --dry-run`, then `--run`.
 4. Set `IDENTIFIER_HASH_ACCEPT_LEGACY=false`.
 5. To rotate later: put a new key first, keep the old one listed, re-key, then remove the old one.
 

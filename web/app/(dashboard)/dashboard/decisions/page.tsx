@@ -134,7 +134,6 @@ export default function DecisionsPage() {
                     <span className="min-w-0 truncate">
                       {d.event.replace('_', ' ')}
                       <span className="text-slate-500">
-                        {' '}
                         , {d.top_reason ? REASON_LABELS[d.top_reason] ?? d.top_reason : 'no concerns'}
                       </span>
                     </span>

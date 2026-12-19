@@ -12,7 +12,7 @@ import logger from './logger';
  *
  * The inner SHA-256 is kept on purpose: rows stored before this change hold SHA-256(value), and the same
  * HMAC wrapped around that stored value gives the new hash without ever needing the original number
- * (see scripts/rekey-identifier-hashes.ts). `kind` separates uses, so a phone hash can never equal an ID hash.
+ * (see src/db/rekey-identifier-hashes.ts). `kind` separates uses, so a phone hash can never equal an ID hash.
  *
  * Keys: IDENTIFIER_HASH_KEYS="k2:<64+ hex chars>,k1:<64+ hex chars>". The first key is current and is used for
  * every new hash. Older keys stay listed while data is being re-keyed, so lookups still match.
