@@ -1,5 +1,5 @@
 -- Records which columns have been converted from plain SHA-256 to keyed hashes
--- (scripts/rekey-identifier-hashes.ts), so the conversion runs once per column and never twice.
+-- (src/db/rekey-identifier-hashes.ts), so the conversion runs once per column and never twice.
 CREATE TABLE IF NOT EXISTS identifier_rekey_ledger (
   table_name   VARCHAR(64)  NOT NULL,
   column_name  VARCHAR(64)  NOT NULL,

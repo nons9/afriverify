@@ -3,7 +3,9 @@
  * original ID numbers, phone numbers or IPs: HMAC(key, kind + SHA-256 value) is computed from the stored
  * SHA-256 itself. See src/utils/identifier-hash.ts.
  *
- *   IDENTIFIER_HASH_KEYS=k1:... DATABASE_URL=... npx ts-node scripts/rekey-identifier-hashes.ts [--dry-run]
+ *   By hand:   IDENTIFIER_HASH_KEYS=k1:... DATABASE_URL=... node dist/db/rekey-identifier-hashes.js [--dry-run]
+ *   On deploy: npm run rekey:prod, which does nothing unless IDENTIFIER_REKEY is 'dry-run' or 'run'
+ *              (set it on the service, deploy, read the log, then remove it).
  *
  * Each column is converted in one transaction and recorded in identifier_rekey_ledger, so a crash changes
  * nothing and a second run skips finished columns. Run it right after deploying the keyed-hash release,
@@ -14,8 +16,8 @@
  * (a coarse two-octet region marker, rolls over as new entries arrive).
  */
 import 'dotenv/config';
-import pool from '../src/db';
-import { assertIdentifierHashConfigured, hashIdentifier, rekeyLegacyHash, type HashKind } from '../src/utils/identifier-hash';
+import pool from './index';
+import { assertIdentifierHashConfigured, hashIdentifier, rekeyLegacyHash, type HashKind } from '../utils/identifier-hash';
 
 interface Target {
   table: string;
@@ -91,9 +93,25 @@ async function run(dryRun: boolean): Promise<void> {
   }
 }
 
-run(process.argv.includes('--dry-run'))
-  .then(() => pool.end())
+const mode = process.argv.includes('--dry-run') ? 'dry-run' : (process.env.IDENTIFIER_REKEY ?? '').trim().toLowerCase();
+const byHand = process.argv.some((a) => a === '--run' || a === '--dry-run');
+
+if (!mode && !byHand) {
+  console.log('Identifier re-key: IDENTIFIER_REKEY is not set, nothing to do.');
+  process.exit(0);
+}
+if (mode !== 'dry-run' && mode !== 'run' && !byHand) {
+  console.error(`Identifier re-key: IDENTIFIER_REKEY must be 'dry-run' or 'run', got '${mode}'. Nothing changed.`);
+  process.exit(1);
+}
+
+console.log(`Identifier re-key: starting (${mode === 'dry-run' ? 'dry run, nothing will change' : 'live run'})`);
+run(mode === 'dry-run')
+  .then(() => {
+    console.log('Identifier re-key: finished');
+    return pool.end();
+  })
   .catch((err) => {
-    console.error(err);
+    console.error('Identifier re-key: failed, nothing was changed for the column that failed:', err instanceof Error ? err.message : err);
     process.exit(1);
   });
