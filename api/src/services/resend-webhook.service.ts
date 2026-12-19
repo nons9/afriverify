@@ -6,6 +6,7 @@
 import crypto from 'crypto';
 import { query } from '../db';
 import { sha256 } from '../utils/crypto';
+import { hashIdentifier } from '../utils/identifier-hash';
 import { sendOpsAlert } from './alerting.service';
 import { claimCooldown } from '../utils/metrics';
 import logger from '../utils/logger';
@@ -103,7 +104,7 @@ export async function recordResendEvent(svixId: string, ev: ResendEvent): Promis
       svixId,
       ev.data?.email_id ?? null,
       type,
-      to ? sha256(to.trim().toLowerCase()) : null,
+      to ? hashIdentifier('email', to.trim().toLowerCase()) : null,
       to ? maskRecipient(to) : null,
       ev.data?.subject?.slice(0, 255) ?? null,
       ev.data?.bounce?.type ?? null,

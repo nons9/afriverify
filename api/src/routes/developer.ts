@@ -94,8 +94,9 @@ router.get('/keys', sessionAuth, async (req: Request, res: Response): Promise<vo
     parent_key_id: string | null;
     expires_at: string | null;
     subkey_count: number;
+    permissions: string[];
   }>(
-    `SELECT k.id, k.platform_name, k.api_key_prefix, k.environment, k.tier, k.monthly_limit,
+    `SELECT k.id, k.permissions, k.platform_name, k.api_key_prefix, k.environment, k.tier, k.monthly_limit,
             k.verifications_this_month, k.last_used, k.is_active, k.created_at,
             k.webhook_url, k.ussd_service_code, (k.ussd_callback_secret_hash IS NOT NULL) AS ussd_secret_set, k.scope, k.intent, k.allowed_flows,
             k.parent_key_id, k.expires_at,
@@ -109,6 +110,25 @@ router.get('/keys', sessionAuth, async (req: Request, res: Response): Promise<vo
   );
 
   res.json({ keys });
+});
+
+// PUT /developer/keys/:id/risk - switch the `risk` permission (POST /v1/risk/decide) on or off for one key (session auth)
+router.put('/keys/:id/risk', sessionAuth, validateBody(z.object({ enabled: z.boolean() })), async (req: Request, res: Response): Promise<void> => {
+  const enabled = (req.body as { enabled: boolean }).enabled;
+  const row = await queryOne<{ permissions: string[] }>(
+    `UPDATE api_keys
+        SET permissions = CASE
+              WHEN $3::boolean THEN (CASE WHEN permissions ? 'risk' THEN permissions ELSE permissions || '["risk"]'::jsonb END)
+              ELSE permissions - 'risk' END
+      WHERE id = $1 AND platform_email = $2 AND is_active = true
+      RETURNING permissions`,
+    [req.params.id, req.developer!.email, enabled]
+  );
+  if (!row) {
+    res.status(404).json({ error: 'key_not_found', message: 'That active key was not found on your account.' });
+    return;
+  }
+  res.json({ id: req.params.id, permissions: row.permissions });
 });
 
 // DELETE /developer/keys/:id - revoke a key (session auth)
@@ -249,6 +269,42 @@ router.get('/overview', sessionAuth, async (req: Request, res: Response): Promis
     recent_events: recentEvents,
     environment: hasProduction ? 'production' : 'sandbox',
     fraud_flags: parseInt(fraudStats?.fraud_flags ?? '0'),
+  });
+});
+
+// GET /developer/risk/decisions - risk decision summary for the dashboard (session auth)
+router.get('/risk/decisions', sessionAuth, async (req: Request, res: Response): Promise<void> => {
+  const email = req.developer!.email;
+  const days = Math.min(90, Math.max(1, parseInt(String(req.query.days ?? '7'), 10) || 7));
+  const scope = `FROM risk_decisions d JOIN api_keys ak ON ak.id = d.api_key_id
+                 WHERE ak.platform_email = $1 AND d.created_at > NOW() - ($2 || ' days')::interval`;
+  const [totals, reasons, signals, latest] = await Promise.all([
+    query<{ action: string; n: string }>(`SELECT d.action, COUNT(*) AS n ${scope} GROUP BY d.action`, [email, String(days)]),
+    query<{ code: string; n: string }>(
+      `SELECT r->>'code' AS code, COUNT(*) AS n ${scope.replace('WHERE', ', jsonb_array_elements(d.reasons) r WHERE')}
+       GROUP BY 1 ORDER BY n DESC LIMIT 6`, [email, String(days)]),
+    query<{ name: string; state: string; n: string }>(
+      `SELECT s.key AS name, s.value #>> '{}' AS state, COUNT(*) AS n
+       ${scope.replace('WHERE', ', jsonb_each(d.signals) s WHERE')} GROUP BY 1, 2`, [email, String(days)]),
+    query<{ id: string; event: string; action: string; score: number; confidence: string; platform: string; created_at: string; top_reason: string | null }>(
+      `SELECT d.id, d.event, d.action, d.score, d.confidence, d.platform, d.created_at,
+              d.reasons->0->>'code' AS top_reason
+       ${scope} ORDER BY d.created_at DESC LIMIT 20`, [email, String(days)])
+  ]);
+  const count = (a: string) => parseInt(totals.find((t) => t.action === a)?.n ?? '0', 10);
+  const signalHealth: Record<string, { ok: number; unavailable: number }> = {};
+  for (const r of signals) {
+    const h = (signalHealth[r.name] ??= { ok: 0, unavailable: 0 });
+    if (r.state === 'ok') h.ok += parseInt(r.n, 10);
+    if (r.state === 'unavailable') h.unavailable += parseInt(r.n, 10);
+  }
+  res.json({
+    days,
+    total: count('allow') + count('review') + count('block'),
+    allow: count('allow'), review: count('review'), block: count('block'),
+    top_reasons: reasons.map((r) => ({ code: r.code, count: parseInt(r.n, 10) })),
+    signal_health: signalHealth,
+    latest
   });
 });
 

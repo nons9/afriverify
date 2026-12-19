@@ -1,5 +1,6 @@
 import { query } from '../../db';
 import { sha256 } from '../../utils/crypto';
+import { hashIdentifier } from '../../utils/identifier-hash';
 import logger from '../../utils/logger';
 
 export interface AccessContext {
@@ -32,8 +33,8 @@ function ipToRegionHash(ip?: string): string | null {
 
 export async function recordContinuity(ctx: AccessContext): Promise<ContinuityResult> {
   const ipRegion = ipToRegionHash(ctx.ipAddress);
-  const deviceHash = ctx.deviceId ? sha256(ctx.deviceId) : null;
-  const uaHash = ctx.userAgent ? sha256(ctx.userAgent) : null;
+  const deviceHash = ctx.deviceId ? hashIdentifier('device', ctx.deviceId) : null;
+  const uaHash = ctx.userAgent ? hashIdentifier('user_agent', ctx.userAgent) : null;
 
   // Fetch last 10 ledger entries for this identity to establish pattern
   const history = await query<{

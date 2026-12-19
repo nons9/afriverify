@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { createHash } from 'crypto';
+import { hashIdentifier } from '../utils/identifier-hash';
 import redis from '../redis';
 import { query } from '../db';
 import logger from '../utils/logger';
@@ -178,7 +179,7 @@ async function logMessage(phone: string, provider: string | null, attempts: Atte
       `INSERT INTO sms_messages (phone_hash, phone_masked, country_code, provider, status, attempts)
        VALUES ($1,$2,$3,$4,$5,$6)`,
       [
-        createHash('sha256').update(phone).digest('hex'),
+        hashIdentifier('phone', phone),
         maskPhone(phone),
         countryCodeOf(phone),
         provider,

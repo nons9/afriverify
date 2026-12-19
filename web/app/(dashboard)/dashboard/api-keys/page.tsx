@@ -16,6 +16,7 @@ interface ApiKeyRecord {
   last_used: string | null;
   is_active: boolean;
   created_at: string;
+  permissions?: string[];
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -40,6 +41,7 @@ export default function ApiKeysPage() {
   const [form, setForm] = useState({ platform_name: '', environment: 'sandbox' });
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
+  const [riskBusy, setRiskBusy] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
 
   const session = getSession();
@@ -84,6 +86,18 @@ export default function ApiKeysPage() {
       alert((err as Error).message);
     } finally {
       setRevoking(null);
+    }
+  }
+
+  async function toggleRisk(id: string, enabled: boolean) {
+    setRiskBusy(id);
+    try {
+      const r = await api.put<{ permissions: string[] }>(`/v1/developer/keys/${id}/risk`, { enabled });
+      setKeys((prev) => prev.map((k) => (k.id === id ? { ...k, permissions: r.permissions } : k)));
+    } catch (err: unknown) {
+      alert((err as Error).message);
+    } finally {
+      setRiskBusy(null);
     }
   }
 
@@ -191,10 +205,10 @@ export default function ApiKeysPage() {
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-sm">
+          <table className="w-full min-w-[780px] text-sm">
             <thead>
               <tr className="text-xs text-slate-500 text-left border-b border-white/[0.08]">
-                {['Platform', 'Key prefix', 'Environment', 'Usage (month)', 'Last used', 'Created', ''].map((h) => (
+                {['Platform', 'Key prefix', 'Environment', 'Risk decisions', 'Usage (month)', 'Last used', 'Created', ''].map((h) => (
                   <th key={h} className="pb-3 pr-6 font-medium">{h}</th>
                 ))}
               </tr>
@@ -223,6 +237,29 @@ export default function ApiKeysPage() {
                     >
                       {k.environment}
                     </span>
+                  </td>
+                  <td className="py-4 pr-6">
+                    {k.is_active ? (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={k.permissions?.includes('risk') ?? false}
+                        aria-label={`Risk decisions for ${k.platform_name}`}
+                        disabled={riskBusy === k.id}
+                        onClick={() => toggleRisk(k.id, !(k.permissions?.includes('risk') ?? false))}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-40 ${
+                          k.permissions?.includes('risk') ? 'bg-gold-500' : 'bg-slate-700'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${
+                            k.permissions?.includes('risk') ? 'translate-x-5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </button>
+                    ) : (
+                      <span className="text-xs text-slate-500">-</span>
+                    )}
                   </td>
                   <td className="py-4 pr-6 tabular-nums text-slate-400">
                     {k.verifications_this_month.toLocaleString()} / {k.monthly_limit.toLocaleString()}

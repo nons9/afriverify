@@ -27,6 +27,7 @@ import {
   ScanFace,
   ClipboardList,
   Lock,
+  ShieldAlert,
 } from 'lucide-react';
 import { getSession, clearSession, Developer } from '@/lib/auth';
 import { AfriVerifyLogo, AfriVerifyMark } from '@/components/logo';
@@ -36,6 +37,7 @@ const nav = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { href: '/dashboard/onboarding', label: 'Quickstart', icon: Rocket },
   { href: '/dashboard/api-keys', label: 'API Keys', icon: Key },
+  { href: '/dashboard/decisions', label: 'Risk Decisions', icon: ShieldAlert },
   { href: '/dashboard/verifications', label: 'Verifications', icon: CheckCircle },
   { href: '/dashboard/usage', label: 'Usage & Billing', icon: BarChart2 },
   { href: '/dashboard/flows', label: 'Verification Flows', icon: GitBranch },

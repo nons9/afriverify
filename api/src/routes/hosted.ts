@@ -35,6 +35,7 @@ import logger from '../utils/logger';
 import { captureError } from '../utils/sentry';
 import { stepMessage } from '../utils/i18n';
 import { SupportedLang, VerificationSession } from '../types';
+import { hashIdentifier } from '../utils/identifier-hash';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -309,7 +310,7 @@ router.post(
       if (!gate.ok) { res.status(gate.status!).json(gate.body); return; }
     }
 
-    const idHash = sha256(id_number);
+    const idHash = hashIdentifier('id_number', id_number);
     let idVerified = false;
     let smileCode = 'skipped';
     let registryChecked = false;

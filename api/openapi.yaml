@@ -789,6 +789,83 @@ paths:
                     example: token_expired
 
   # ────────────────────────────────────────────────────────────────────────────
+  # RISK
+  # ────────────────────────────────────────────────────────────────────────────
+
+  /risk/decide:
+    post:
+      tags: [Risk]
+      operationId: riskDecide
+      summary: Get an allow, review or block decision for a subject and event
+      description: |
+        Combines the block lists, the identity record, the fraud network and device or location continuity
+        into one decision. Hard facts (a block list hit, a blocked AML status) can return `block`. Shared or
+        soft signals return `review` at most. A signal we could not read is listed as `unavailable` and lowers
+        `confidence`; it is never counted as clean. Reasons are codes and never carry names or ID numbers.
+
+        Name the subject by `identity_id`, or by `phone` or `id_number` together with `consent_reference`.
+        Send an `Idempotency-Key` header to make retries safe. Every decision is logged with keyed hashes only.
+
+        Requires the `risk` permission on your API key (not granted by default).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event, subject]
+              properties:
+                event: { type: string, enum: [signup, login, payout, profile_change, other] }
+                subject:
+                  type: object
+                  properties:
+                    identity_id: { type: string, format: uuid }
+                    phone: { type: string, example: '+2348012345678' }
+                    id_number: { type: string }
+                device_id: { type: string }
+                ip: { type: string }
+                consent_reference: { type: string }
+                thresholds:
+                  type: object
+                  properties:
+                    review_at: { type: integer, minimum: 1, maximum: 99, default: 40 }
+                    block_at: { type: integer, minimum: 2, maximum: 100, default: 85 }
+      responses:
+        '200':
+          description: The decision
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  decision_id: { type: string, format: uuid }
+                  decided_at: { type: string, format: date-time }
+                  event: { type: string }
+                  subject_known: { type: boolean }
+                  score: { type: integer, minimum: 0, maximum: 100 }
+                  action: { type: string, enum: [allow, review, block] }
+                  confidence: { type: string, enum: [high, medium, low] }
+                  reasons:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string }
+                        weight: { type: integer }
+                        message: { type: string }
+                  signals:
+                    type: object
+                    additionalProperties: { type: string, enum: [ok, unavailable, not_applicable] }
+                  policy:
+                    type: object
+                    properties:
+                      version: { type: string }
+                      review_at: { type: integer }
+                      block_at: { type: integer }
+        '400': { description: Validation error }
+        '403': { description: API key lacks the `risk` permission }
+
+  # ────────────────────────────────────────────────────────────────────────────
   # IDENTITY
   # ────────────────────────────────────────────────────────────────────────────
 

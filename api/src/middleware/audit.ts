@@ -1,6 +1,7 @@
 import { Request } from 'express';
 import { query } from '../db';
 import { sha256 } from '../utils/crypto';
+import { hashIdentifier } from '../utils/identifier-hash';
 import logger from '../utils/logger';
 
 export interface AuditOptions {
@@ -33,9 +34,9 @@ export async function writeAuditEvent(
         opts.result,
         opts.score_delta ?? null,
         opts.risk_score ?? null,
-        sha256(ip),
+        hashIdentifier('ip', ip),
         (req.headers['x-device-id'] as string) ?? null,
-        sha256(ua),
+        hashIdentifier('user_agent', ua),
         (req.headers['x-geo-country'] as string) ?? null,
         JSON.stringify(opts.metadata ?? {})
       ]

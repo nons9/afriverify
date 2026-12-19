@@ -4,6 +4,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import pool from './db';
+import { assertIdentifierHashConfigured } from './utils/identifier-hash';
 import { connectRedis } from './redis';
 import { rateLimitGlobal } from './middleware/rateLimit';
 import { requestId } from './middleware/requestId';
@@ -34,6 +35,7 @@ import inquiryPublicRouter from './routes/inquiry-public';
 import complianceRouter from './routes/compliance';
 import adminRouter from './routes/admin';
 import vitRouter from './routes/vit';
+import riskRouter from './routes/risk';
 import flowsRouter from './routes/flows';
 import countriesRouter from './routes/countries';
 import hostedRouter from './routes/hosted';
@@ -50,6 +52,9 @@ import { startAmlRescreenWorker } from './workers/aml-rescreen.worker';
 initSentry();
 
 const app = express();
+// Refuse to run in production without the key that protects ID number, phone and IP hashes.
+assertIdentifierHashConfigured();
+
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 
 app.use(requestId);
@@ -127,6 +132,7 @@ app.use('/v1/public/inquiries', inquiryPublicRouter);
 app.use('/v1/developer/compliance', complianceRouter);
 app.use('/v1/admin', adminRouter);
 app.use('/v1/vit', vitRouter);
+app.use('/v1/risk', riskRouter);
 
 // Public key set, so platforms such as Nech can check a token's signature without calling us.
 app.get('/.well-known/jwks.json', (_req: Request, res: Response) => {

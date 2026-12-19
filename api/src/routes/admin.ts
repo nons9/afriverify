@@ -8,6 +8,7 @@ import { validateBody } from '../middleware/validate';
 import { screenIdentity } from '../services/aml-rescreen.service';
 import { evaluateIdentity } from '../services/risk-rules.service';
 import { sendOpsAlert } from '../services/alerting.service';
+import { blacklistValue } from '../services/blacklist.service';
 
 const router = Router();
 
@@ -333,9 +334,9 @@ router.post(
   async (req: Request, res: Response) => {
     const { type, value, reason, scope, identity_id } = req.body as z.infer<typeof blacklistAddSchema>;
     try {
-      const hashed = ['face_hash', 'id_number_hash'].includes(type)
-        ? crypto.createHash('sha256').update(value).digest('hex')
-        : value;
+      // Phone numbers and device ids used to be stored as typed here, in the clear, and so never matched the
+      // hashed lookups. Every type now goes through the same keyed hash as the API.
+      const hashed = blacklistValue(type, value);
 
       const { rows } = await pool.query(
         `INSERT INTO blacklist (identity_id, type, value, reason, scope, added_by, confirmed_at)
