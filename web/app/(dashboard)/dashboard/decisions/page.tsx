@@ -101,7 +101,7 @@ export default function DecisionsPage() {
           <h2 className="font-semibold mb-2">No decisions yet</h2>
           <p className="text-slate-400 leading-relaxed">
             Decisions appear here once a key with the <code className="text-slate-300">risk</code> permission calls
-            <code className="text-slate-300"> POST /v1/risk/decide</code>. Ask us to switch the permission on for your key.
+            <code className="text-slate-300"> POST /v1/risk/decide</code>. Turn on Risk decisions for a key on the API Keys page.
           </p>
         </div>
       )}

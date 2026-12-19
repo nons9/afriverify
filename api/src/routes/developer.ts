@@ -94,8 +94,9 @@ router.get('/keys', sessionAuth, async (req: Request, res: Response): Promise<vo
     parent_key_id: string | null;
     expires_at: string | null;
     subkey_count: number;
+    permissions: string[];
   }>(
-    `SELECT k.id, k.platform_name, k.api_key_prefix, k.environment, k.tier, k.monthly_limit,
+    `SELECT k.id, k.permissions, k.platform_name, k.api_key_prefix, k.environment, k.tier, k.monthly_limit,
             k.verifications_this_month, k.last_used, k.is_active, k.created_at,
             k.webhook_url, k.ussd_service_code, (k.ussd_callback_secret_hash IS NOT NULL) AS ussd_secret_set, k.scope, k.intent, k.allowed_flows,
             k.parent_key_id, k.expires_at,
@@ -109,6 +110,25 @@ router.get('/keys', sessionAuth, async (req: Request, res: Response): Promise<vo
   );
 
   res.json({ keys });
+});
+
+// PUT /developer/keys/:id/risk - switch the `risk` permission (POST /v1/risk/decide) on or off for one key (session auth)
+router.put('/keys/:id/risk', sessionAuth, validateBody(z.object({ enabled: z.boolean() })), async (req: Request, res: Response): Promise<void> => {
+  const enabled = (req.body as { enabled: boolean }).enabled;
+  const row = await queryOne<{ permissions: string[] }>(
+    `UPDATE api_keys
+        SET permissions = CASE
+              WHEN $3::boolean THEN (CASE WHEN permissions ? 'risk' THEN permissions ELSE permissions || '["risk"]'::jsonb END)
+              ELSE permissions - 'risk' END
+      WHERE id = $1 AND platform_email = $2 AND is_active = true
+      RETURNING permissions`,
+    [req.params.id, req.developer!.email, enabled]
+  );
+  if (!row) {
+    res.status(404).json({ error: 'key_not_found', message: 'That active key was not found on your account.' });
+    return;
+  }
+  res.json({ id: req.params.id, permissions: row.permissions });
 });
 
 // DELETE /developer/keys/:id - revoke a key (session auth)

@@ -203,9 +203,8 @@ window and only softens a signal.
 
 Built as designed: hard facts can block, soft or shared signals cap at review, unreadable signals are reported as
 unavailable and lower confidence. Decisions are logged in `risk_decisions` (migration 072) with keyed hashes only.
-The permission is `risk` and is opt-in. To grant it to a key, run:
-
-    UPDATE api_keys SET permissions = permissions || '["risk"]'::jsonb WHERE id = '<key id>' AND NOT permissions ? 'risk';
+The permission is `risk` and is opt-in. A developer turns it on or off per key with the switch on the API Keys page
+(`PUT /v1/developer/keys/:id/risk`); the change applies immediately.
 
 Known limits for now: continuity is recorded as a side effect (same as /identity/check); the policy is one default
 version, per-country policy comes in a later step; there is no reviewer console or dispute path yet (steps 2 and 3).
