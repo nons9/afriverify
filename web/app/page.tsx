@@ -122,36 +122,57 @@ export default function LandingPage() {
       </nav>
 
       {/* Hero */}
-      <section className="pt-36 pb-24 px-6">
-        <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/20 rounded-full px-4 py-1.5 text-sm text-indigo-400 mb-6">
-            <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-            Now live - ID checks in 29 African countries
+      <section className="pt-32 pb-20 px-6">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-14 items-center">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold uppercase tracking-[0.1em] text-gold-400 mb-5">
+              Identity and fraud intelligence for Africa
+            </div>
+            <h1 className="font-serif text-5xl md:text-6xl font-medium tracking-tight leading-[1.05] mb-6">
+              Know who you are <span className="text-gold-400">dealing with</span>, before the money moves.
+            </h1>
+            <p className="text-lg text-slate-400 max-w-xl mb-9 leading-relaxed">
+              One API call returns allow, review or block, with the reasons. Built on verified identities in 29
+              countries, with privacy by design.
+            </p>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              <Link
+                href="/register"
+                className="inline-flex items-center justify-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-ink font-semibold px-7 py-3.5 rounded-xl transition-colors"
+              >
+                Try it with sandbox data <ArrowRight className="w-4 h-4" />
+              </Link>
+              <a href="#how-it-works" className="text-slate-300 hover:text-white font-medium px-2 py-3 transition-colors">
+                See how it works
+              </a>
+            </div>
           </div>
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight leading-[1.1] mb-6">
-            Identity infrastructure
-            <br />
-            <span className="bg-gradient-to-r from-gold-300 to-gold-500 bg-clip-text text-transparent">
-              built for Africa
-            </span>
-          </h1>
-          <p className="text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Verify identities across Africa with a single API call. Issue portable Verified Identity
-            Tokens. Let your users carry their trust score to every platform that accepts it.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/register"
-              className="flex items-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-ink font-semibold px-8 py-4 rounded-xl text-lg transition-colors"
-            >
-              Start building free <ArrowRight className="w-5 h-5" />
-            </Link>
-            <a
-              href="#how-it-works"
-              className="text-slate-400 hover:text-white font-medium px-8 py-4 transition-colors"
-            >
-              See how it works
-            </a>
+
+          {/* Example decision (static illustration, not live data) */}
+          <div className="min-w-0 bg-slate-900 rounded-2xl p-6" aria-label="Example risk decision">
+            <div className="text-xs uppercase tracking-[0.1em] text-slate-400 mb-3">Example: POST /v1/risk/decide</div>
+            <pre className="bg-ink rounded-xl p-4 text-[13px] leading-relaxed text-slate-400 overflow-x-auto"><code>{`{ "event": "payout",
+  "subject": { "phone": "+23480••••••12" },
+  "device_id": "new device" }`}</code></pre>
+            <div className="mt-5 flex items-center gap-5">
+              <div className="w-20 h-20 shrink-0 rounded-full border-[7px] border-amber-500 grid place-items-center font-serif text-2xl tabular-nums">52</div>
+              <div>
+                <span className="inline-block rounded-full bg-amber-500/15 text-amber-400 text-sm font-semibold px-3 py-0.5">Review</span>
+                <p className="text-sm text-slate-400 mt-1.5">Confidence: medium. One signal was unavailable.</p>
+              </div>
+            </div>
+            <ul className="mt-4 border-t border-white/10 text-[15px]">
+              {[
+                ['New device used', '+15'],
+                ['Reduced trust score', '+15'],
+                ['Some links to reported fraud activity', '+25'],
+              ].map(([t, w]) => (
+                <li key={t} className="flex justify-between gap-4 py-2.5 border-b border-white/10">
+                  <span>{t}</span>
+                  <span className="text-slate-400 tabular-nums">{w}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
@@ -172,6 +193,28 @@ export default function LandingPage() {
           ))}
         </div>
       </div>
+
+      {/* Principles */}
+      <section className="py-24 px-6 bg-paper text-ink">
+        <div className="max-w-5xl mx-auto">
+          <h2 className="font-serif text-4xl font-medium tracking-tight max-w-2xl mb-12">
+            Soft signals can send a case to review. Only hard facts can block.
+          </h2>
+          <div className="grid md:grid-cols-3 gap-10">
+            {[
+              ['01', 'Fair by design', 'Shared reports and face matches never block a person on their own. A human reviews, and the person can dispute.'],
+              ['02', 'Honest about gaps', 'If a signal cannot be read we say so and lower confidence. We never count a missing check as clean.'],
+              ['03', 'Private by default', 'Phones, IDs and devices are stored as keyed hashes. Reasons are codes, never names or ID numbers.'],
+            ].map(([n, t, d]) => (
+              <div key={n}>
+                <div className="text-gold-700 font-mono text-sm mb-3">{n}</div>
+                <h3 className="text-lg font-semibold mb-2">{t}</h3>
+                <p className="text-[#5F5646] leading-relaxed">{d}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Features */}
       <section id="features" className="py-24 px-6">

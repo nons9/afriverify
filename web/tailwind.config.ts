@@ -67,6 +67,7 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
+        serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
         sans: ['var(--font-inter)', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Noto Sans', 'sans-serif'],
       },
       colors: {

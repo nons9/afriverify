@@ -252,6 +252,42 @@ router.get('/overview', sessionAuth, async (req: Request, res: Response): Promis
   });
 });
 
+// GET /developer/risk/decisions - risk decision summary for the dashboard (session auth)
+router.get('/risk/decisions', sessionAuth, async (req: Request, res: Response): Promise<void> => {
+  const email = req.developer!.email;
+  const days = Math.min(90, Math.max(1, parseInt(String(req.query.days ?? '7'), 10) || 7));
+  const scope = `FROM risk_decisions d JOIN api_keys ak ON ak.id = d.api_key_id
+                 WHERE ak.platform_email = $1 AND d.created_at > NOW() - ($2 || ' days')::interval`;
+  const [totals, reasons, signals, latest] = await Promise.all([
+    query<{ action: string; n: string }>(`SELECT d.action, COUNT(*) AS n ${scope} GROUP BY d.action`, [email, String(days)]),
+    query<{ code: string; n: string }>(
+      `SELECT r->>'code' AS code, COUNT(*) AS n ${scope.replace('WHERE', ', jsonb_array_elements(d.reasons) r WHERE')}
+       GROUP BY 1 ORDER BY n DESC LIMIT 6`, [email, String(days)]),
+    query<{ name: string; state: string; n: string }>(
+      `SELECT s.key AS name, s.value #>> '{}' AS state, COUNT(*) AS n
+       ${scope.replace('WHERE', ', jsonb_each(d.signals) s WHERE')} GROUP BY 1, 2`, [email, String(days)]),
+    query<{ id: string; event: string; action: string; score: number; confidence: string; platform: string; created_at: string; top_reason: string | null }>(
+      `SELECT d.id, d.event, d.action, d.score, d.confidence, d.platform, d.created_at,
+              d.reasons->0->>'code' AS top_reason
+       ${scope} ORDER BY d.created_at DESC LIMIT 20`, [email, String(days)])
+  ]);
+  const count = (a: string) => parseInt(totals.find((t) => t.action === a)?.n ?? '0', 10);
+  const signalHealth: Record<string, { ok: number; unavailable: number }> = {};
+  for (const r of signals) {
+    const h = (signalHealth[r.name] ??= { ok: 0, unavailable: 0 });
+    if (r.state === 'ok') h.ok += parseInt(r.n, 10);
+    if (r.state === 'unavailable') h.unavailable += parseInt(r.n, 10);
+  }
+  res.json({
+    days,
+    total: count('allow') + count('review') + count('block'),
+    allow: count('allow'), review: count('review'), block: count('block'),
+    top_reasons: reasons.map((r) => ({ code: r.code, count: parseInt(r.n, 10) })),
+    signal_health: signalHealth,
+    latest
+  });
+});
+
 // GET /developer/usage - per-key usage stats (API key auth)
 router.get('/usage', authenticate, async (req: Request, res: Response): Promise<void> => {
   const apiKey = req.apiKey!;
