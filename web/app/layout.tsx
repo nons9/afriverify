@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 
+// Prerendered pages are rebuilt at most once a day, so the copyright year (read from the clock) rolls over by itself.
+export const revalidate = 86400;
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://afriverify.sankofaapp.com'),
   title: "AfriVerify - Identity Infrastructure for Africa",

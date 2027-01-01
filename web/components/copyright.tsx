@@ -1,21 +1,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { copyrightYear } from '@/lib/copyright-year';
 
 /**
  * Site-wide copyright line. One component so the wording and legal owner live in one place.
- * Pages are prerendered, so the server HTML carries the build year; the effect then swaps in the current year,
- * so a page that was built in December does not still say last year in January.
+ * The year is never hard-coded. It is read from the clock on every server render (the root layout revalidates
+ * pages daily, so prerendered HTML moves to the new year on its own), and the browser swaps in its own current
+ * year on load, so nobody sees last year in January even before the next refresh.
  */
 export const COPYRIGHT_HOLDER = 'Sankofa Network';
-const BUILD_YEAR = new Date().getFullYear();
 
 export function Copyright({ className = '' }: { className?: string }) {
-  const [year, setYear] = useState(BUILD_YEAR);
-  useEffect(() => setYear(new Date().getFullYear()), []);
+  const [year, setYear] = useState(copyrightYear());
+  useEffect(() => setYear(copyrightYear()), []);
   return (
     <span className={className}>
-      &copy; {year} {COPYRIGHT_HOLDER}. AfriVerify is a {COPYRIGHT_HOLDER} product. All rights reserved.
+      &copy; <span suppressHydrationWarning>{year}</span> {COPYRIGHT_HOLDER}. AfriVerify is a {COPYRIGHT_HOLDER} product. All rights reserved.
     </span>
   );
 }
