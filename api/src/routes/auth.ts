@@ -84,7 +84,7 @@ router.post(
 
     const okIp = await withinLimit('pwreset-ip', req.ip ?? 'unknown', 10, 3600);
     const okEmail = await withinLimit('pwreset-email', sha256Hex(email), 3, 3600);
-    if (!okIp || !okEmail) { reply(); return; }
+    if (!okIp || !okEmail) { logger.info('Password reset skipped', { reason: 'rate_limited' }); reply(); return; }
 
     try {
       const dev = await queryOne<{ id: string; is_active: boolean }>('SELECT id, is_active FROM developers WHERE email = $1', [email]);
@@ -97,7 +97,9 @@ router.post(
           [dev.id, sha256Hex(token), String(RESET_MINUTES)]
         );
         await sendPasswordResetEmail({ email, resetUrl: `${webBase()}/reset-password?token=${token}`, minutes: RESET_MINUTES });
-        logger.info('Password reset requested', { id: dev.id });
+        logger.info('Password reset email sent', { id: dev.id });
+      } else {
+        logger.info('Password reset skipped', { reason: dev ? 'inactive_account' : 'no_account' });
       }
     } catch (err) {
       logger.error('Password reset email failed', { error: (err as Error).message });
