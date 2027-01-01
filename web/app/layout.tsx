@@ -51,6 +51,9 @@ export const viewport: Viewport = {
 // Self-hosted at build time: no request to Google when someone opens a page, no render-blocking @import.
 const inter = Inter({ subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--font-inter', axes: ['opsz'] });
 
+// Regenerate prerendered pages at least daily, so the copyright year rolls over without a new deploy.
+export const revalidate = 86400;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
