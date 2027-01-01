@@ -2,9 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 
-// Prerendered pages are rebuilt at most once a day, so the copyright year (read from the clock) rolls over by itself.
-export const revalidate = 86400;
-
 export const metadata: Metadata = {
   metadataBase: new URL('https://afriverify.sankofaapp.com'),
   title: "AfriVerify - Identity Infrastructure for Africa",
@@ -53,6 +50,9 @@ export const viewport: Viewport = {
 
 // Self-hosted at build time: no request to Google when someone opens a page, no render-blocking @import.
 const inter = Inter({ subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--font-inter', axes: ['opsz'] });
+
+// Regenerate prerendered pages at least daily, so the copyright year rolls over without a new deploy.
+export const revalidate = 86400;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
